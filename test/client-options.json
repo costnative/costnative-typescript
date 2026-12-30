@@ -1,0 +1,619 @@
+{
+  "_comment": "Shared by the Go, Python and TypeScript clients: the options and errors that are one contract in all three. options names each option as each client spells it; a null is one that client has no use for, and the reason stands beside it. construct makes a client: refused before anything is sent, with a message that never quotes the token, or the URL a read of /v1/things/thg_1 goes to and, where it is stated, the Authorization it carries. calls sends one call: read is a GET, create a POST with an Idempotency-Key, action a POST without one, update a PATCH, delete a DELETE, updateIfMatch and deleteIfMatch the same with an If-Match, deleteWithEmptyIfMatch with one that is empty, and readWithoutId a GET whose id is empty. A call that is refused never leaves: it fails with the error of a wrong argument, which is no CostnativeError. replies are what the server answers in turn: a status with its headers and either a problem (application/problem+json) or a text (text/plain), or lost for a connection that ends without an answer, or timeout for an attempt that runs out of time. attempts is how often the call is sent, waits the seconds before each resend, null where the client backs off by itself. A call without failure returns. failure holds the fields and tests of the CostnativeError it raises, every test that is not listed being false, or connection for a call that got no answer: a CostnativeConnectionError, a kind of CostnativeError, in Python and TypeScript, and the error of net/http in Go. redirects sends one call to a real server on 127.0.0.1, which answers with status and a Location: to path is another path of that server, to port a second server of the same host, and to host the second server under the name localhost. {target} in a detail is the scheme, host and port of the second server as Location names it. No client follows one, so neither path is ever asked. A null means the client has none to give: null or undefined, or the zero value in Go. timeoutSeconds is the client's timeout and callTimeoutSeconds the one of the call alone, each for one attempt; limitSeconds is what every attempt then runs under, 0 for no limit. A reply's json, html and empty are bodies that are no problem details, and cut is one whose connection breaks before its end. message is the whole text of an error, one string in all three. agents is the Agent-Client header every request of a client carries, exactly as the agent option states it, and null for none. lists are lists without an end, read by a client with a default workspace: links are the queries of the next links its pages answer, in turn and over again, requests how many pages are asked for before the list fails.",
+  "options": [
+    { "name": "apiToken", "go": "New", "python": "api_token", "typescript": "apiToken", "required": true },
+    { "name": "workspaceId", "go": "WithWorkspaceID", "python": "workspace_id", "typescript": "workspaceId", "default": null },
+    { "name": "baseUrl", "go": "WithBaseURL", "python": "base_url", "typescript": "baseUrl", "default": "https://api.costnative.com" },
+    { "name": "timeout", "go": "WithTimeout", "python": "timeout", "typescript": "timeoutMs", "defaultSeconds": 30 },
+    { "name": "maxRetries", "go": "WithMaxRetries", "python": "max_retries", "typescript": "maxRetries", "default": 3 },
+    { "name": "maxRateLimitWait", "go": "WithMaxRateLimitWait", "python": "max_rate_limit_wait", "typescript": "maxRateLimitWaitMs", "defaultSeconds": 60 },
+    { "name": "userAgent", "go": "WithUserAgent", "python": "user_agent", "typescript": "userAgent", "default": null },
+    { "name": "agent", "go": "WithAgent", "python": "agent", "typescript": "agent", "default": null },
+    { "name": "transport", "go": "WithHTTPClient", "python": "transport", "typescript": "fetch", "default": null }
+  ],
+  "construct": [
+    { "name": "an empty token", "token": "", "refused": true },
+    { "name": "a token of white space", "token": " \n", "refused": true },
+    { "name": "a token with a line break at its end", "token": "cf_org_test\n", "url": "https://api.costnative.com/v1/things/thg_1", "authorization": "Bearer cf_org_test" },
+    { "name": "a token with a line break inside", "token": "cf_org_SECRET\nTOKEN", "refused": true },
+    { "name": "a token with a space inside", "token": "cf_org_SECRET TOKEN", "refused": true },
+    { "name": "a token with a pasted quotation mark", "token": "cf_org_SECRET\u201d", "refused": true },
+    { "name": "the default host", "url": "https://api.costnative.com/v1/things/thg_1" },
+    { "name": "a gateway with a path", "baseUrl": "https://gateway.example/costnative", "url": "https://gateway.example/costnative/v1/things/thg_1" },
+    { "name": "trailing slashes", "baseUrl": "https://gateway.example/costnative//", "url": "https://gateway.example/costnative/v1/things/thg_1" },
+    { "name": "plain http to localhost", "baseUrl": "http://localhost:8080", "url": "http://localhost:8080/v1/things/thg_1" },
+    { "name": "plain http to 127.0.0.1", "baseUrl": "http://127.0.0.1:8080", "url": "http://127.0.0.1:8080/v1/things/thg_1" },
+    { "name": "plain http to ::1", "baseUrl": "http://[::1]:8080", "url": "http://[::1]:8080/v1/things/thg_1" },
+    { "name": "plain http to another host", "baseUrl": "http://api.costnative.com", "refused": true },
+    { "name": "plain http to a host that starts like localhost", "baseUrl": "http://localhost.example", "refused": true },
+    { "name": "a host without a scheme", "baseUrl": "api.costnative.com", "refused": true },
+    { "name": "a scheme without a host", "baseUrl": "https://", "refused": true },
+    { "name": "another scheme", "baseUrl": "ftp://api.costnative.com", "refused": true },
+    { "name": "no limit on an attempt", "timeoutSeconds": 0, "url": "https://api.costnative.com/v1/things/thg_1" },
+    { "name": "a negative timeout", "timeoutSeconds": -1, "refused": true }
+  ],
+  "userAgent": [
+    { "name": "the client alone", "userAgent": null, "prefix": "" },
+    { "name": "a program before the client", "userAgent": "my-app/1.4.0", "prefix": "my-app/1.4.0 " }
+  ],
+  "agents": [
+    { "name": "no agent", "agent": null },
+    { "name": "an agent, whatever the program is called", "userAgent": "my-app/1.4.0", "agent": "my-agent/1.0" },
+    { "name": "an agent without a version", "agent": "my-agent" }
+  ],
+  "calls": [
+    {
+      "name": "a read after two server errors",
+      "send": "read",
+      "replies": [{ "status": 503 }, { "status": 500 }, { "status": 200 }],
+      "attempts": 3,
+      "waits": [null, null]
+    },
+    {
+      "name": "three retries by default",
+      "send": "read",
+      "replies": [{ "status": 503 }, { "status": 503 }, { "status": 503 }, { "status": 503 }, { "status": 200 }],
+      "attempts": 4,
+      "waits": [null, null, null],
+      "failure": { "status": 503 }
+    },
+    {
+      "name": "as many retries as asked for",
+      "send": "read",
+      "maxRetries": 1,
+      "replies": [{ "status": 502 }, { "status": 502 }, { "status": 200 }],
+      "attempts": 2,
+      "waits": [null],
+      "failure": { "status": 502 }
+    },
+    {
+      "name": "no retry after a server error",
+      "send": "read",
+      "maxRetries": 0,
+      "replies": [{ "status": 503 }, { "status": 200 }],
+      "attempts": 1,
+      "waits": [],
+      "failure": { "status": 503 }
+    },
+    {
+      "name": "no retries, so no wait for a rate limit either",
+      "send": "read",
+      "maxRetries": 0,
+      "replies": [{ "status": 429, "headers": { "Retry-After": "1" } }, { "status": 200 }],
+      "attempts": 1,
+      "waits": [],
+      "failure": { "status": 429, "retryAfterSeconds": 1, "is": ["rateLimited"] }
+    },
+    {
+      "name": "a wait the server names",
+      "send": "read",
+      "replies": [{ "status": 503, "headers": { "Retry-After": "7" } }, { "status": 200 }],
+      "attempts": 2,
+      "waits": [7]
+    },
+    {
+      "name": "a server error asking for more than the longest wait",
+      "send": "read",
+      "maxRateLimitWaitSeconds": 5,
+      "replies": [{ "status": 503, "headers": { "Retry-After": "6" } }, { "status": 200 }],
+      "attempts": 1,
+      "waits": [],
+      "failure": { "status": 503 }
+    },
+    {
+      "name": "a rate limit waited out for an action",
+      "send": "action",
+      "replies": [{ "status": 429, "headers": { "Retry-After": "2" } }, { "status": 200 }],
+      "attempts": 2,
+      "waits": [2]
+    },
+    {
+      "name": "the reset of a rate limit without Retry-After",
+      "send": "read",
+      "replies": [{ "status": 429, "headers": { "RateLimit-Reset": "3" } }, { "status": 200 }],
+      "attempts": 2,
+      "waits": [3]
+    },
+    {
+      "name": "rate limits past the number of retries",
+      "send": "read",
+      "maxRetries": 1,
+      "replies": [
+        { "status": 429, "headers": { "Retry-After": "1" } },
+        { "status": 429, "headers": { "Retry-After": "1" } },
+        { "status": 429, "headers": { "Retry-After": "1" } },
+        { "status": 200 }
+      ],
+      "attempts": 4,
+      "waits": [1, 1, 1]
+    },
+    {
+      "name": "sixty seconds of rate limits by default",
+      "send": "read",
+      "replies": [
+        { "status": 429, "headers": { "Retry-After": "40" } },
+        { "status": 429, "headers": { "Retry-After": "21" } },
+        { "status": 200 }
+      ],
+      "attempts": 2,
+      "waits": [40],
+      "failure": { "status": 429, "retryAfterSeconds": 21, "is": ["rateLimited"] }
+    },
+    {
+      "name": "a longer limit on the waits",
+      "send": "read",
+      "maxRateLimitWaitSeconds": 120,
+      "replies": [
+        { "status": 429, "headers": { "Retry-After": "40" } },
+        { "status": 429, "headers": { "Retry-After": "80" } },
+        { "status": 200 }
+      ],
+      "attempts": 3,
+      "waits": [40, 80]
+    },
+    {
+      "name": "no wait for a rate limit",
+      "send": "read",
+      "maxRateLimitWaitSeconds": 0,
+      "replies": [{ "status": 429, "headers": { "Retry-After": "1" } }, { "status": 200 }],
+      "attempts": 1,
+      "waits": [],
+      "failure": { "status": 429, "retryAfterSeconds": 1, "is": ["rateLimited"] }
+    },
+    {
+      "name": "no wait for a rate limit, and a server error still retried",
+      "send": "read",
+      "maxRateLimitWaitSeconds": 0,
+      "replies": [{ "status": 503 }, { "status": 200 }],
+      "attempts": 2,
+      "waits": [null]
+    },
+    {
+      "name": "a create after a server error",
+      "send": "create",
+      "replies": [{ "status": 503 }, { "status": 201 }],
+      "attempts": 2,
+      "waits": [null]
+    },
+    {
+      "name": "an update after a server error",
+      "send": "update",
+      "replies": [{ "status": 503 }, { "status": 200 }],
+      "attempts": 2,
+      "waits": [null]
+    },
+    {
+      "name": "a deletion after a lost connection",
+      "send": "delete",
+      "replies": [{ "lost": true }, { "status": 204 }],
+      "attempts": 2,
+      "waits": [null]
+    },
+    {
+      "name": "an action after a server error",
+      "send": "action",
+      "replies": [{ "status": 503 }, { "status": 200 }],
+      "attempts": 1,
+      "waits": [],
+      "failure": { "status": 503 }
+    },
+    {
+      "name": "an update of one version after a server error",
+      "send": "updateIfMatch",
+      "replies": [{ "status": 503 }, { "status": 200 }],
+      "attempts": 1,
+      "waits": [],
+      "failure": { "status": 503 }
+    },
+    {
+      "name": "a deletion of one version after a lost connection",
+      "send": "deleteIfMatch",
+      "replies": [{ "lost": true }, { "status": 204 }],
+      "attempts": 1,
+      "waits": [],
+      "failure": { "connection": { "timeout": false } }
+    },
+    {
+      "name": "an action after a lost connection",
+      "send": "action",
+      "replies": [{ "lost": true }, { "status": 200 }],
+      "attempts": 1,
+      "waits": [],
+      "failure": { "connection": { "timeout": false } }
+    },
+    {
+      "name": "a read that runs out of time",
+      "send": "read",
+      "replies": [{ "timeout": true }, { "status": 200 }],
+      "attempts": 1,
+      "waits": [],
+      "failure": { "connection": { "timeout": true } }
+    },
+    {
+      "name": "a create that runs out of time is sent once more",
+      "send": "create",
+      "replies": [{ "timeout": true }, { "status": 201 }],
+      "attempts": 2,
+      "waits": [null]
+    },
+    {
+      "name": "a create that runs out of time twice",
+      "send": "create",
+      "replies": [{ "timeout": true }, { "timeout": true }, { "status": 201 }],
+      "attempts": 2,
+      "waits": [null],
+      "failure": { "connection": { "timeout": true } }
+    },
+    {
+      "name": "a create that runs out of time without retries",
+      "send": "create",
+      "maxRetries": 0,
+      "replies": [{ "timeout": true }, { "status": 201 }],
+      "attempts": 1,
+      "waits": [],
+      "failure": { "connection": { "timeout": true } }
+    },
+    {
+      "name": "an update that runs out of time",
+      "send": "update",
+      "replies": [{ "timeout": true }, { "status": 200 }],
+      "attempts": 1,
+      "waits": [],
+      "failure": { "connection": { "timeout": true } }
+    },
+    {
+      "name": "an action that runs out of time",
+      "send": "action",
+      "replies": [{ "timeout": true }, { "status": 200 }],
+      "attempts": 1,
+      "waits": [],
+      "failure": { "connection": { "timeout": true } }
+    },
+    {
+      "name": "thirty seconds for each attempt by default",
+      "send": "read",
+      "replies": [{ "status": 503 }, { "status": 200 }],
+      "attempts": 2,
+      "waits": [null],
+      "limitSeconds": 30
+    },
+    {
+      "name": "no limit on any attempt",
+      "send": "read",
+      "timeoutSeconds": 0,
+      "replies": [{ "status": 503 }, { "status": 200 }],
+      "attempts": 2,
+      "waits": [null],
+      "limitSeconds": 0
+    },
+    {
+      "name": "a longer limit for one call",
+      "send": "read",
+      "callTimeoutSeconds": 100,
+      "replies": [{ "status": 503 }, { "status": 200 }],
+      "attempts": 2,
+      "waits": [null],
+      "limitSeconds": 100
+    },
+    {
+      "name": "no limit for one call",
+      "send": "read",
+      "callTimeoutSeconds": 0,
+      "replies": [{ "status": 200 }],
+      "attempts": 1,
+      "waits": [],
+      "limitSeconds": 0
+    },
+    {
+      "name": "a negative limit for one call",
+      "send": "read",
+      "callTimeoutSeconds": -1,
+      "replies": [],
+      "attempts": 0,
+      "waits": [],
+      "refused": true
+    },
+    {
+      "name": "a proxy's 404 while the API restarts",
+      "send": "read",
+      "replies": [{ "status": 404, "text": "404 page not found" }, { "status": 200 }],
+      "attempts": 2,
+      "waits": [null]
+    },
+    {
+      "name": "a proxy's 404 for good",
+      "send": "read",
+      "maxRetries": 0,
+      "replies": [{ "status": 404, "text": "404 page not found\n" }],
+      "attempts": 1,
+      "waits": [],
+      "failure": { "status": 404, "code": "", "detail": "404 page not found", "isRetryable": true, "is": [] }
+    },
+    {
+      "name": "an object that is not there",
+      "send": "read",
+      "replies": [
+        {
+          "status": 404,
+          "headers": { "X-Request-Id": "req_1" },
+          "problem": { "title": "Not Found", "status": 404, "code": "not_found", "detail": "No such thing.", "isRetryable": false, "traceId": "trace_1", "errors": [] }
+        }
+      ],
+      "attempts": 1,
+      "waits": [],
+      "failure": {
+        "status": 404,
+        "code": "not_found",
+        "detail": "No such thing.",
+        "fieldErrors": [],
+        "traceId": "trace_1",
+        "requestId": "req_1",
+        "isRetryable": false,
+        "retryAfterSeconds": null,
+        "is": ["notFound"],
+        "message": "costnative: 404 not_found: No such thing. (request req_1)"
+      }
+    },
+    {
+      "name": "a gateway's 404 in JSON",
+      "send": "read",
+      "maxRetries": 0,
+      "replies": [{ "status": 404, "json": { "code": "not_found", "detail": "no such route", "traceId": "trace_3" } }],
+      "attempts": 1,
+      "waits": [],
+      "failure": { "status": 404, "code": "", "fieldErrors": [], "isRetryable": true, "is": [] }
+    },
+    {
+      "name": "a page in place of an answer",
+      "send": "read",
+      "replies": [{ "status": 200, "headers": { "X-Request-Id": "req_3" }, "html": "<html>Sign in</html>" }],
+      "attempts": 1,
+      "waits": [],
+      "failure": {
+        "status": 200,
+        "code": "",
+        "detail": "the answer is not one this client can read",
+        "requestId": "req_3",
+        "is": [],
+        "message": "costnative: 200: the answer is not one this client can read (request req_3)"
+      }
+    },
+    {
+      "name": "an empty answer",
+      "send": "read",
+      "replies": [{ "status": 200, "headers": { "X-Request-Id": "req_4" }, "empty": true }],
+      "attempts": 1,
+      "waits": [],
+      "failure": { "status": 200, "detail": "the answer is not one this client can read", "requestId": "req_4", "is": [] }
+    },
+    {
+      "name": "a read answered with nothing",
+      "send": "read",
+      "replies": [{ "status": 204 }],
+      "attempts": 1,
+      "waits": [],
+      "failure": { "status": 204, "detail": "the answer is not one this client can read", "is": [] }
+    },
+    {
+      "name": "a create answered with nothing",
+      "send": "create",
+      "replies": [{ "status": 204 }],
+      "attempts": 1,
+      "waits": [],
+      "failure": { "status": 204, "detail": "the answer is not one this client can read", "is": [] }
+    },
+    {
+      "name": "a deletion a gateway answers",
+      "send": "delete",
+      "replies": [{ "status": 200, "json": { "message": "please sign in" } }],
+      "attempts": 1,
+      "waits": [],
+      "failure": { "status": 200, "detail": "the answer is not one this client can read", "is": [] }
+    },
+    {
+      "name": "a deletion a page answers",
+      "send": "delete",
+      "replies": [{ "status": 200, "html": "<html>Sign in</html>" }],
+      "attempts": 1,
+      "waits": [],
+      "failure": { "status": 200, "detail": "the answer is not one this client can read", "is": [] }
+    },
+    {
+      "name": "a create whose answer breaks off",
+      "send": "create",
+      "replies": [{ "status": 201, "cut": true }],
+      "attempts": 1,
+      "waits": [],
+      "failure": { "connection": { "timeout": false } }
+    },
+    {
+      "name": "an answer that breaks off",
+      "send": "read",
+      "replies": [{ "status": 200, "cut": true }],
+      "attempts": 1,
+      "waits": [],
+      "failure": { "connection": { "timeout": false } }
+    },
+    {
+      "name": "an error that breaks off",
+      "send": "read",
+      "maxRetries": 0,
+      "replies": [{ "status": 500, "headers": { "X-Request-Id": "req_5" }, "cut": true }],
+      "attempts": 1,
+      "waits": [],
+      "failure": { "status": 500, "code": "", "detail": "", "requestId": "req_5", "is": [], "message": "costnative: 500 (request req_5)" }
+    },
+    {
+      "name": "a token the API does not accept",
+      "send": "read",
+      "replies": [{ "status": 401, "problem": { "title": "Unauthorized", "status": 401, "code": "unauthorized", "isRetryable": false } }],
+      "attempts": 1,
+      "waits": [],
+      "failure": { "status": 401, "code": "unauthorized", "is": ["unauthorized"], "message": "costnative: 401 unauthorized: Unauthorized" }
+    },
+    {
+      "name": "a write of an AI agent the organization does not allow",
+      "send": "update",
+      "replies": [
+        {
+          "status": 403,
+          "problem": { "title": "Forbidden", "status": 403, "code": "agent_writes_disabled", "detail": "AI agents may not write.", "isRetryable": false, "traceId": "trace_4" }
+        }
+      ],
+      "attempts": 1,
+      "waits": [],
+      "failure": {
+        "status": 403,
+        "code": "agent_writes_disabled",
+        "is": ["forbidden", "agentWritesDisabled"],
+        "message": "costnative: 403 agent_writes_disabled: AI agents may not write. (trace trace_4)"
+      }
+    },
+    {
+      "name": "a rate limit past the wait, by its message",
+      "send": "read",
+      "maxRateLimitWaitSeconds": 5,
+      "replies": [
+        {
+          "status": 429,
+          "headers": { "Retry-After": "90", "X-Request-Id": "req_6" },
+          "problem": { "title": "Rate Limit Exceeded", "status": 429, "code": "rate_limit_exceeded", "detail": "Too many requests", "isRetryable": true }
+        }
+      ],
+      "attempts": 1,
+      "waits": [],
+      "failure": {
+        "status": 429,
+        "code": "rate_limit_exceeded",
+        "retryAfterSeconds": 90,
+        "is": ["rateLimited"],
+        "message": "costnative: 429 rate_limit_exceeded: Too many requests; retry in 90s (request req_6)"
+      }
+    },
+    {
+      "name": "another 404 of the API",
+      "send": "read",
+      "replies": [{ "status": 404, "problem": { "title": "Not Found", "status": 404, "code": "route_not_found", "isRetryable": false } }],
+      "attempts": 1,
+      "waits": [],
+      "failure": { "status": 404, "code": "route_not_found", "is": [] }
+    },
+    {
+      "name": "a refused field",
+      "send": "create",
+      "replies": [
+        {
+          "status": 400,
+          "headers": { "X-Request-Id": "req_2" },
+          "problem": {
+            "title": "Bad Request",
+            "status": 400,
+            "code": "validation_failed",
+            "detail": "One or more validation errors occurred.",
+            "isRetryable": false,
+            "traceId": "trace_2",
+            "errors": [
+              { "field": "title", "reason": "A title is needed.", "code": "title_required" },
+              { "field": null, "reason": "The two dates are swapped." }
+            ]
+          }
+        }
+      ],
+      "attempts": 1,
+      "waits": [],
+      "failure": {
+        "status": 400,
+        "code": "validation_failed",
+        "detail": "One or more validation errors occurred.",
+        "fieldErrors": [
+          { "field": "title", "reason": "A title is needed.", "code": "title_required" },
+          { "field": null, "reason": "The two dates are swapped." }
+        ],
+        "traceId": "trace_2",
+        "requestId": "req_2",
+        "isRetryable": false,
+        "is": [],
+        "hasCode": "title_required"
+      }
+    },
+    {
+      "name": "a conflict that can pass",
+      "send": "update",
+      "replies": [{ "status": 409, "problem": { "title": "Conflict", "status": 409, "code": "conflict", "detail": "A sync is running.", "isRetryable": true } }],
+      "attempts": 1,
+      "waits": [],
+      "failure": { "status": 409, "code": "conflict", "isRetryable": true, "is": ["conflict"] }
+    },
+    {
+      "name": "an Idempotency-Key used for another request",
+      "send": "create",
+      "replies": [{ "status": 422, "problem": { "title": "Unprocessable", "status": 422, "code": "idempotency_key_reused", "isRetryable": false } }],
+      "attempts": 1,
+      "waits": [],
+      "failure": { "status": 422, "code": "idempotency_key_reused", "is": ["idempotencyKeyReused"] }
+    },
+    {
+      "name": "a version that is no longer current",
+      "send": "updateIfMatch",
+      "replies": [{ "status": 412, "problem": { "title": "Precondition Failed", "status": 412, "code": "precondition_failed", "isRetryable": false } }],
+      "attempts": 1,
+      "waits": [],
+      "failure": { "status": 412, "code": "precondition_failed", "is": ["preconditionFailed"] }
+    },
+    {
+      "name": "a plan without the feature",
+      "send": "read",
+      "replies": [{ "status": 403, "problem": { "title": "Forbidden", "status": 403, "code": "plan_upgrade_required", "isRetryable": false } }],
+      "attempts": 1,
+      "waits": [],
+      "failure": { "status": 403, "code": "plan_upgrade_required", "is": ["forbidden", "planUpgradeRequired"] }
+    },
+    {
+      "name": "a token without a capability",
+      "send": "read",
+      "replies": [
+        {
+          "status": 403,
+          "problem": { "title": "Forbidden", "status": 403, "code": "forbidden", "isRetryable": false, "errors": [{ "field": null, "reason": "The token lacks a capability.", "code": "missing_capability", "params": { "capability": "viewThings" } }] }
+        }
+      ],
+      "attempts": 1,
+      "waits": [],
+      "failure": { "status": 403, "code": "forbidden", "is": ["forbidden", "missingCapability"], "missingCapability": "viewThings", "hasCode": "missing_capability" }
+    },
+    {
+      "name": "a token without a capability, from an API older than the params",
+      "send": "read",
+      "replies": [
+        {
+          "status": 403,
+          "problem": { "title": "Forbidden", "status": 403, "code": "forbidden", "isRetryable": false, "errors": [{ "field": null, "reason": "viewThings", "code": "missing_capability" }] }
+        }
+      ],
+      "attempts": 1,
+      "waits": [],
+      "failure": { "status": 403, "code": "forbidden", "is": ["forbidden", "missingCapability"], "missingCapability": "viewThings", "hasCode": "missing_capability" }
+    },
+    {
+      "name": "a 403 for another reason",
+      "send": "read",
+      "replies": [{ "status": 403, "problem": { "title": "Forbidden", "status": 403, "code": "forbidden", "isRetryable": false, "errors": [] } }],
+      "attempts": 1,
+      "waits": [],
+      "failure": { "status": 403, "code": "forbidden", "is": ["forbidden"], "missingCapability": null }
+    },
+    { "name": "a deletion whose If-Match is empty", "send": "deleteWithEmptyIfMatch", "replies": [], "attempts": 0, "waits": [], "refused": true },
+    { "name": "a read without an id", "send": "readWithoutId", "replies": [], "attempts": 0, "waits": [], "refused": true }
+  ],
+  "redirects": [
+    { "name": "a read sent to another path", "send": "read", "status": 302, "to": "path", "detail": "the server redirects, which this client does not follow" },
+    { "name": "a read sent to another port", "send": "read", "status": 301, "to": "port", "detail": "the server redirects to {target}; set it as the base URL" },
+    { "name": "a read sent to another host", "send": "read", "status": 308, "to": "host", "detail": "the server redirects to {target}; set it as the base URL" },
+    { "name": "a create a redirect turns into a read", "send": "create", "status": 302, "to": "port", "detail": "the server redirects to {target}; set it as the base URL" },
+    { "name": "a create a redirect repeats", "send": "create", "status": 307, "to": "port", "detail": "the server redirects to {target}; set it as the base URL" }
+  ],
+  "lists": [
+    { "name": "a page that links to itself", "links": ["?page=1"], "requests": 2, "detail": "the list links to a page it already answered, so it has no end" },
+    { "name": "two pages that link to each other", "links": ["?page=2", "?page=1"], "requests": 3, "detail": "the list links to a page it already answered, so it has no end" }
+  ]
+}
