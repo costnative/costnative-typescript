@@ -1,0 +1,51 @@
+{
+  "name": "@costnative/sdk",
+  "version": "0.0.0",
+  "description": "TypeScript client for the Costnative Public API",
+  "license": "Apache-2.0",
+  "author": "Costnative",
+  "homepage": "https://docs.costnative.com/developers/sdks",
+  "bugs": {
+    "url": "https://costnative.com/contact"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/costnative/costnative-typescript.git"
+  },
+  "keywords": [
+    "costnative",
+    "finops",
+    "cloud-costs",
+    "api-client"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-exclude='src/schema.ts' --test-coverage-exclude='src/contract.ts' --test-coverage-exclude='src/resources.ts' --test-coverage-lines=99 --test-coverage-branches=96 'test/*.test.ts'"
+  },
+  "dependencies": {
+    "openapi-fetch": "^0.17.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  }
+}
